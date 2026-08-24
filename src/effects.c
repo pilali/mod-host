@@ -3390,6 +3390,16 @@ static void TriggerJackTimebase(bool reset_to_zero)
         if (reset_to_zero) {
             pos.frame = 0;
         }
+        /* Ask for the frame only, and let the timebase master fill in the rest.
+           Handing the queried position straight back makes JACK2 drop the
+           reposition on the floor -- it still returns 0, so the check below
+           never fires, but nothing moves and the master is never re-run.  The
+           culprit is pos.valid: jack_transport_query() reports JackTickDouble,
+           which is outside the set of bits a client may request, and the whole
+           call is discarded.  Clearing it also stops us from re-imposing the
+           stale BBT we just read, which is what kept plugins fed with the tempo
+           from the last time the transport rolled. */
+        pos.valid = 0;
         int res = jack_transport_reposition(g_jack_global_client, &pos);
         if (res < 0) {
             fprintf(stderr, "Failed to trigger timebase master.  Call "
