@@ -202,14 +202,19 @@ double beat_clock_tick_filter(unsigned int raw_delta) {
   // Binomial filter following
 
   if (reset_average) {
-    result = sum/AVERAGE_FILTER_STEPS;
+    result = sum/(double)AVERAGE_FILTER_STEPS;
     for (unsigned int i = 0; i < BINOMIAL_FILTER_ORDER; ++i) {
       g_average[i] = result;
     }
   } else {
     // Shift
     memmove(g_average+1, g_average, sizeof(g_average[0])*(BINOMIAL_FILTER_ORDER-1));
-    g_average[0] = sum/AVERAGE_FILTER_STEPS;
+    /* (double) is load-bearing: sum is unsigned int, so an integer division
+       truncates the mean delta by up to one frame.  Since bpm = 2.5*SR/delta,
+       a delta that is short by half a frame makes the tempo long by the same
+       ratio -- up to about 1000 ppm, which a beat clock slave accumulates as
+       a drift against its master rather than as a rounding error. */
+    g_average[0] = sum/(double)AVERAGE_FILTER_STEPS;
   }
 
   // Sum
